@@ -102,7 +102,8 @@ SECTIONS = [
             {
                 "title": "Step 3: we do the rest",
                 "text": "SSPIDERR listens to each song, recognises it, searches Spotify and adds it to your "
-                        "playlist. The page updates live, and you can leave it open or come back later. At the "
+                        "playlist. If the audio isn't recognised, it reads the song's title and artist from the "
+                        "file's tags or its name, and uses them only if Spotify confirms the song. The page updates live, and you can leave it open or come back later. At the "
                         "end you get a song-by-song report.",
                 "points": ["Added: the song is now in your playlist",
                            "Already in playlist: skipped, so there are no duplicates",
@@ -115,7 +116,8 @@ SECTIONS = [
                           "process are removed after 24 hours."),
             ("fa-clock-o", "Results are kept for 30 days so you can check them later, then cleared automatically."),
             ("fa-lightbulb-o", "Best results come from clear recordings of the original song. Voice notes, "
-                               "live recordings and heavy remixes are harder to recognise."),
+                               "live recordings and heavy remixes are harder to recognise, so a filename like "
+                               "\"Artist - Title.mp3\" helps."),
         ],
     },
     {
@@ -294,7 +296,9 @@ FAQ = [
                                                   "30 days, then removed."),
     ("Why wasn't one of my songs recognised?", "Recognition works best with clear recordings of the original "
                                                "song. Voice notes, live versions, very short clips and heavy "
-                                               "remixes are harder to identify."),
+                                               "remixes are harder to identify. When that happens SSPIDERR "
+                                               "falls back to the file's title/artist tags and its filename, "
+                                               "so naming files \"Artist - Title\" gives it a second chance."),
     ("How often is the music updated?", "The home page refreshes every day at midnight, the news through the "
                                         "day, and charts are fetched live when you open them."),
 ]

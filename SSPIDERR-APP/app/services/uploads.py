@@ -1,4 +1,4 @@
-"""Upload -> recognise (Shazam) -> add to Spotify playlist, as a background job (A5).
+"""Upload -> recognise (Shazam, then the file's tags or name) -> add to Spotify playlist (A5).
 
 Files live in   instance/uploads/<user_id>/pending/          (before a job)
 and move to     instance/uploads/<user_id>/jobs/<job_id>/    (while processing)
@@ -22,7 +22,7 @@ from werkzeug.utils import secure_filename
 
 from ..extensions import db
 from ..models import UploadJob, UploadJobItem, User, utcnow
-from . import catalog
+from . import catalog, file_hints
 from .spotify import INVITE_ONLY_MESSAGE, get_playlist_tracks, is_not_registered, user_client
 
 log = logging.getLogger(__name__)
@@ -220,10 +220,19 @@ def _recognise_all(job, folder):
                 log.warning("Shazam failed for %s: %s", item.filename, exc)
                 title, artist = None, None
                 item.error = str(exc)[:500]
-            item.title, item.artist, item.recognized = title, artist, bool(title)
+            source = "shazam" if title else None
+            if not title:
+                # Free fallback: the file's own tags, then its name - only if Spotify confirms the song.
+                hint = file_hints.identify(folder / item.filename, item.filename)
+                if hint:
+                    title, artist, source = hint["title"], hint["artist"], hint["source"]
+                    item.spotify_uri = hint["uri"]
+                    item.error = None
+            item.title, item.artist, item.recognized, item.match_source = title, artist, bool(title), source
             if title:
-                _update(job, event="recognized", event_text=f"{title} - {artist}",
-                        message=f"Recognised {title} by {artist}", processed_files=index)
+                how = "" if source == "shazam" else f" (from {file_hints.SOURCE_LABELS[source]})"
+                _update(job, event="recognized", event_text=f"{title} - {artist}{how}",
+                        message=f"Recognised {title} by {artist}{how}", processed_files=index)
             else:
                 _update(job, event="not_recognized", event_text=f"Couldn't recognise {item.filename}",
                         message=f"Couldn't recognise {item.filename}", processed_files=index)
@@ -248,11 +257,14 @@ def _send_to_spotify(job, sp):
 
     uris = []
     for item in recognised:
-        try:
-            match = catalog.search_track(item.title, item.artist)
-        except Exception as exc:
-            log.warning("Spotify search failed for %s: %s", item.title, exc)
-            match = None
+        if item.spotify_uri:                            # already confirmed on Spotify (tags/filename)
+            match = {"uri": item.spotify_uri}
+        else:
+            try:
+                match = catalog.search_track(item.title, item.artist)
+            except Exception as exc:
+                log.warning("Spotify search failed for %s: %s", item.title, exc)
+                match = None
         label = f"{item.title} - {item.artist}"
         if not match:
             item.added = False
@@ -370,7 +382,7 @@ def job_status(job):
         "items": [{
             "filename": i.filename, "title": i.title, "artist": i.artist,
             "recognized": i.recognized, "added": i.added, "already_in_playlist": bool(i.already_in_playlist),
-            "error": i.error,
+            "error": i.error, "match_source": i.match_source,
         } for i in items],
     })
     return payload

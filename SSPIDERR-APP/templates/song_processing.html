@@ -93,6 +93,13 @@
                 const tr = document.createElement("tr");
                 const file = document.createElement("td"); file.textContent = i.filename;
                 const what = document.createElement("td"); what.textContent = i.title ? `${i.title} - ${i.artist || ""}` : "-";
+                if (i.match_source === "tags" || i.match_source === "filename") {
+                    const how = document.createElement("small");
+                    how.className = "ss-meta d-block";
+                    how.title = "Shazam couldn't recognise the audio, so SSPIDERR used this and confirmed the song on Spotify";
+                    how.textContent = i.match_source === "tags" ? "Found from the file's tags" : "Found from the filename";
+                    what.append(how);
+                }
                 const status = document.createElement("td"); status.innerHTML = badge(i);
                 tr.append(file, what, status);
                 return tr;

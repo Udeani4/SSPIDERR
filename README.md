@@ -10,7 +10,7 @@ The app lives in [`SSPIDERR-APP/`](SSPIDERR-APP/) and is built on the Colorlib "
 - **Discover**: live Billboard charts for the US and 60+ countries, any past week back to 1958, US Top 40, Afrobeats charts, GRAMMY winners and suggestions based on your playlists.
 - **Song, album and artist pages** with stats, bios, previews and track lists.
 - **Playlists**: see your Spotify playlists, create new ones and add songs from anywhere on the site.
-- **Local songs to Spotify**: upload music files, then pick a playlist, then watch them being recognised and added.
+- **Local songs to Spotify**: upload music files, then pick a playlist, then watch them being recognised and added. Songs Shazam misses are identified from their title/artist tags or filename, and only added when Spotify confirms the match.
 - **News**: music news from NewsData.io and Billboard, with comments.
 
 ## Running it (Windows / PowerShell)

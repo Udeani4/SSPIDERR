@@ -18,6 +18,7 @@ APScheduler==3.11.3
 tzdata==2026.6
 spotipy==2.25.1
 shazamio==0.8.1
+tinytag==2.3.2                 # reads title/artist tags when Shazam fails
 # shazamio -> pydub needs audioop, which Python 3.13 removed:
 audioop-lts; python_version >= "3.13"
 requests==2.32.5
