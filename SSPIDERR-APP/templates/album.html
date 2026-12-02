@@ -7,8 +7,6 @@
         {% if album_data['spotify']['release_date'] %}<p class="text-visible">Released {{ album_data['spotify']['release_date'][:10] }}</p>{% endif %}
         {{ ui.stats([
             (album_tracks | length, "Tracks"),
-            (album_data['lastfm']['listeners'], "Listeners"),
-            (album_data['lastfm']['playcount'], "Plays"),
             (album_data['spotify']['popularity'], "Popularity"),
         ]) }}
         <div class="ss-hero-actions">
@@ -18,12 +16,17 @@
         </div>
     {% endcall %}
 
-    {% if album_data['lastfm']['summary'] %}
+    {% if album_data['about'] and album_data['about']['summary'] %}
         <section class="ss-section">
             <div class="container">
-                {{ ui.section_heading("About this album", "Last.fm", "center") }}
+                {{ ui.section_heading("About this album", album_data['about']['source'], "center") }}
                 <div class="row justify-content-center">
-                    <div class="col-12 col-lg-9"><div class="description text-center">{{ album_data['lastfm']['summary'] | clean_html }}</div></div>
+                    <div class="col-12 col-lg-9">
+                        <div class="description text-center">{{ album_data['about']['summary'] | clean_html }}</div>
+                        {% if album_data['about']['url'] %}
+                            <p class="text-center ss-meta mt-3"><a href="{{ album_data['about']['url'] }}" target="_blank" rel="noopener">Read more on Wikipedia</a> · text available under CC BY-SA</p>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
         </section>

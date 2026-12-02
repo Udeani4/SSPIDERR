@@ -58,6 +58,7 @@ def test_parse_billboard_chart_respects_limit():
 @pytest.mark.parametrize("endpoint, kind", [
     ("hot-100", "songs"), ("billboard-200", "albums"), ("artist-100", "artists"),
     ("greece-albums", "albums"), ("top-arabic-artist-100", "artists"),
+    ("billboard-global-200", "songs"), ("billboard-global-excl-us", "songs"),   # global 200 is a songs chart
 ])
 def test_chart_type(endpoint, kind):
     assert scrapers.chart_type(endpoint) == kind

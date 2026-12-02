@@ -134,7 +134,7 @@ def test_clear_stale_locks(app, db):
 def _snapshot(db, **overrides):
     from app.models import HomeData
     data = dict(artist_art="a.jpg", artist_section_dict={"X": "x.jpg"},
-                artist_description={"source": "Last.fm", "description": "Bio"},
+                artist_description={"source": "Wikipedia", "description": "Bio"},
                 best_2025_hits=[{"id": "1"}], this_weeks_hits=[{"name": "s"}])
     data.update(overrides)
     db.session.add(HomeData(**data))
@@ -159,4 +159,4 @@ def test_missing_parts_names_what_is_empty(app, db):
     from app.services.home_feed import latest_snapshot, missing_parts
     _snapshot(db, artist_description={"source": None, "description": "No description available."},
               this_weeks_hits=[])
-    assert missing_parts(latest_snapshot()) == ["top 10 (Last.fm)", "artist description (Last.fm)"]
+    assert missing_parts(latest_snapshot()) == ["top 10 (Billboard/Deezer)", "artist description (Wikipedia)"]

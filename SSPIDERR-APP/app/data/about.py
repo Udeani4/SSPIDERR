@@ -19,7 +19,7 @@ SECTIONS = [
             {
                 "title": "Charts from everywhere, refreshed every day",
                 "text": "The home page gathers the hottest albums, songs and artists from Apple Music, Billboard, "
-                        "Last.fm and Audiomack. A fresh set is built automatically every night at midnight, so "
+                        "Deezer and Audiomack. A fresh set is built automatically every night at midnight, so "
                         "the page opens instantly and is never more than a day old.",
                 "points": ["Today's top album, song and artist", "Global top 10 and the year's best hits",
                            "Popular artists, one tap away"],
@@ -50,7 +50,7 @@ SECTIONS = [
                 "text": "Every name is a link. Artist pages show followers, top tracks, the newest releases, the "
                         "full discography and similar artists. Album and song pages show stats, the story behind "
                         "the music and the full track list.",
-                "points": ["Biographies and stories from Last.fm", "30-second previews",
+                "points": ["Biographies and stories from Wikipedia", "30-second previews",
                            "“Fans also like” recommendations"],
                 "shots": [("artist.jpg", "An artist page")],
                 "more": "discover",

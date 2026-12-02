@@ -9,8 +9,7 @@
         {% endif %}
         {{ ui.stats([
             (sp['followers'], "Followers"),
-            (artist_data['lastfm']['listeners'], "Listeners"),
-            (artist_data['lastfm']['playcount'], "Plays"),
+            (artist_data['deezer']['fans'], "Deezer fans"),
             (sp['popularity'], "Popularity"),
         ]) }}
         {% if sp['genres'] %}
@@ -22,12 +21,17 @@
         </div>
     {% endcall %}
 
-    {% if artist_data['lastfm']['summary'] %}
+    {% if artist_data['about'] and artist_data['about']['summary'] %}
         <section class="ss-section">
             <div class="container">
-                {{ ui.section_heading("Biography", "Last.fm", "center") }}
+                {{ ui.section_heading("Biography", artist_data['about']['source'], "center") }}
                 <div class="row justify-content-center">
-                    <div class="col-12 col-lg-9"><div class="description text-center">{{ artist_data['lastfm']['summary'] | clean_html }}</div></div>
+                    <div class="col-12 col-lg-9">
+                        <div class="description text-center">{{ artist_data['about']['summary'] | clean_html }}</div>
+                        {% if artist_data['about']['url'] %}
+                            <p class="text-center ss-meta mt-3"><a href="{{ artist_data['about']['url'] }}" target="_blank" rel="noopener">Read more on Wikipedia</a> · text available under CC BY-SA</p>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
         </section>

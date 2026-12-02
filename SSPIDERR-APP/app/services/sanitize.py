@@ -1,7 +1,7 @@
 """HTML sanitising (S1).
 
 Anything that is rendered without escaping (user comments, RSS summaries,
-Last.fm bios) goes through `clean_html` first. It is also registered as the
+Wikipedia summaries) goes through `clean_html` first. It is also registered as the
 `clean_html` Jinja filter so content already in the database is safe too.
 """
 import hashlib

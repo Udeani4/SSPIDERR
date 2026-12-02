@@ -116,6 +116,9 @@
                                 {% endif %}
                             </div>
                             <div class="description" style="color:white">{{ (artist_description or {}).get('description') | clean_html }}</div>
+                            {% if (artist_description or {}).get('url') %}
+                                <p class="mt-2" style="color:rgba(255,255,255,.75);font-size:13px"><a href="{{ artist_description['url'] }}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">Read more on Wikipedia</a></p>
+                            {% endif %}
                             {% if top_artist_album_track %}
                                 {% set best = top_artist_album_track[0] %}
                                 <div class="song-play-area">
@@ -142,7 +145,7 @@
                 <div class="col-12 col-lg-6">
                     <div class="weeks-top-area mb-100">
                         <div class="section-heading text-left mb-50">
-                            <p>Global · Last.fm</p>
+                            <p>Global · {{ (this_weeks_hits[0].get('source') if this_weeks_hits else none) or 'Billboard Global 200' }}</p>
                             <h2>This week’s top 10</h2>
                         </div>
                         {% for track in this_weeks_hits %}

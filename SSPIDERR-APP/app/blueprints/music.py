@@ -1,7 +1,7 @@
 """Song, artist, album, Afro-beats and "See what's new" pages.
 
 All catalogue data comes from the app-level Spotify client plus iTunes,
-Last.fm and Deezer, so these pages work the same for anonymous visitors and
+Deezer and Wikipedia, so these pages work the same for anonymous visitors and
 logged-in users. The "Add to playlist" pop-up loads the user's playlists on
 demand (see library.api_my_playlists), so no page waits for them.
 """
@@ -42,6 +42,14 @@ def _spotify_get(fn, *args, **kwargs):
         if exc.http_status in (400, 404):
             abort(404)
         raise
+
+
+def _duration(ms):
+    """215000 -> '3:35'."""
+    if not ms:
+        return None
+    seconds = int(ms) // 1000
+    return f"{seconds // 60}:{seconds % 60:02d}"
 
 
 def _first_image(images, index=0):
@@ -92,12 +100,12 @@ def song_page(song_id):
             spotify_track = sp.track(match["id"])
 
     extra = run_parallel({
-        "lastfm": (lambda: catalog.lastfm("track.getinfo", artist=artist, track=name).get("track") or {}, (), {}),
+        "about": (catalog.wikipedia_about, ("song", name, artist), {}),
         "preview": (catalog.safe_itunes_preview, (name, artist), {}),
         "album": (lambda aid: sp.album(aid) if aid else None,
                   ((spotify_track or {}).get("album", {}).get("id"),), None),
     })
-    lastfm, preview, album = extra["lastfm"] or {}, extra["preview"] or {}, extra["album"]
+    about, preview, album = extra["about"] or {}, extra["preview"] or {}, extra["album"]
 
     sp_album = (spotify_track or {}).get("album") or {}
     artwork = (catalog.get_artwork_url((itunes_song or {}).get("artworkUrl100"), 1000)
@@ -125,13 +133,9 @@ def song_page(song_id):
             "artist_id": ((spotify_track or {}).get("artists") or [{}])[0].get("id"),
             "artist_name": artist,
         },
-        "lastfm": {
-            "url": lastfm.get("url"),
-            "listeners": lastfm.get("listeners"),
-            "playcount": lastfm.get("playcount"),
-            "summary": (lastfm.get("wiki") or {}).get("summary"),
-            "tags": [t["name"] for t in (lastfm.get("toptags") or {}).get("tag", [])],
-        },
+        "about": about,
+        "length": _duration((spotify_track or {}).get("duration_ms")),
+        "tags": [g for g in [(itunes_song or {}).get("primaryGenreName")] if g],
     }
 
     cover = _first_image(sp_album.get("images"), 1) or artwork
@@ -181,7 +185,8 @@ def artist_page_data(artist):
     first = run_parallel({
         "top_tracks": (lambda: sp.artist_top_tracks(artist_id, country="US")["tracks"][:10], (), []),
         "albums": (_artist_albums, (artist_id,), []),
-        "lastfm": (lambda: catalog.lastfm("artist.getinfo", artist=artist_name).get("artist") or {}, (), {}),
+        "about": (catalog.wikipedia_about, ("artist", artist_name), {}),
+        "deezer": (catalog.deezer_artist, (artist_name,), {}),
         "similar": (catalog.similar_artists, (artist_name, 8), []),
         "itunes": (catalog.itunes_search_artist, (artist_name,), {}),
     })
@@ -220,7 +225,7 @@ def artist_page_data(artist):
     related = [{"name": n, "image": img or TRACK_PLACEHOLDER} for n, img in zip(similar_names, similar_images)]
 
     top_tracks = first["top_tracks"] or []
-    lastfm = first["lastfm"] or {}
+    deezer_artist = first["deezer"] or {}
     artist_data = {
         "artist_name": artist_name,
         "itunes": {"artist_id": (first["itunes"] or {}).get("artistId"),
@@ -237,12 +242,8 @@ def artist_page_data(artist):
             "artist_latest_album": (latest_album or {}).get("name"),
             "artist_latest_album_id": (latest_album or {}).get("id"),
         },
-        "lastfm": {
-            "url": lastfm.get("url"),
-            "listeners": (lastfm.get("stats") or {}).get("listeners"),
-            "playcount": (lastfm.get("stats") or {}).get("playcount"),
-            "summary": (lastfm.get("bio") or {}).get("summary"),
-        },
+        "about": first["about"] or {},
+        "deezer": {"fans": deezer_artist.get("fans"), "url": deezer_artist.get("url")},
     }
     artist_top_tracks = [{
         "track_name": t.get("name"), "track_id": t.get("id"),
@@ -304,7 +305,11 @@ def album_page(album_id):
     if not name:
         abort(404)
 
-    lastfm = catalog.lastfm("album.getinfo", artist=artist, album=name).get("album") or {}
+    try:
+        about = catalog.wikipedia_about("album", name, artist)
+    except Exception as exc:                 # Wikipedia down: show the album without a description
+        log.info("Wikipedia lookup failed for album %s: %s", name, exc)
+        about = {}
     artwork = (catalog.get_artwork_url((itunes_album or {}).get("artworkUrl100"), 1000)
                or _first_image((spotify_album or {}).get("images"))
                or (deezer or {}).get("cover_xl") or TRACK_PLACEHOLDER)
@@ -338,12 +343,7 @@ def album_page(album_id):
             "popularity": (spotify_album or {}).get("popularity"),
             "tracks": album_tracks,
         },
-        "lastfm": {
-            "url": lastfm.get("url"),
-            "listeners": lastfm.get("listeners"),
-            "playcount": lastfm.get("playcount"),
-            "summary": (lastfm.get("wiki") or {}).get("summary"),
-        },
+        "about": about,
     }
     return render_template("album.html", album_data=album_data, album_tracks=album_tracks)
 

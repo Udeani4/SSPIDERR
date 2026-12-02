@@ -12,13 +12,14 @@ finds really has the same title and artist (Spotify search always returns
 """
 import logging
 import re
-import unicodedata
-from difflib import SequenceMatcher
 from pathlib import Path
 
 from tinytag import TinyTag
 
 from . import catalog
+from .textmatch import FEAT as _FEAT
+from .textmatch import close as _close
+from .textmatch import norm as _norm
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +36,6 @@ _DOMAIN = re.compile(r"\b(?:www\.)?[\w-]+\.(?:com|net|org|ng|co|info|me|io|tv|cc
 _TRAILING_JUNK = re.compile(r"\b(?:official\s+(?:music\s+)?(?:video|audio)|lyrics?\s+video|\d+\s*kbps)\b.*$", re.I)
 # "01 - ", "01. ", "1) ", "07 " - but never "50 Cent" or "21 Savage" (only zero-padded numbers before a space).
 _TRACK_NUMBER = re.compile(r"^\s*\d{1,3}\s*[-._)]\s+|^\s*\d{1,3}[._)]\s*|^\s*0\d\s+")
-_FEAT = re.compile(r"\s*[(\[]?\s*\b(?:feat\.?|ft\.?|featuring)\s.*$", re.I)
 _SPACED_DASH = re.compile(r"\s+[-–—]\s+")
 
 
@@ -58,27 +58,6 @@ def clean(text):
 def _search_title(title):
     """Title without '(feat. X)', which trips up Spotify's field search."""
     return clean(_FEAT.sub("", title or "")) or clean(title)
-
-
-def _norm(text):
-    """Lower-case, no accents, no brackets/feat/punctuation: for comparing names."""
-    text = unicodedata.normalize("NFKD", text or "")
-    text = "".join(c for c in text if not unicodedata.combining(c)).lower()
-    text = re.sub(r"[(\[{].*?[)\]}]", " ", text)
-    text = _FEAT.sub("", text)
-    text = text.replace("&", " and ")
-    text = re.sub(r"[^a-z0-9]+", " ", text)
-    return " ".join(text.split())
-
-
-def _close(a, b, ratio=0.85):
-    a, b = _norm(a), _norm(b)
-    if not a or not b:
-        return False
-    if a == b or SequenceMatcher(None, a, b).ratio() >= ratio:
-        return True
-    shorter, longer = sorted((a, b), key=len)
-    return len(shorter) >= 4 and f" {shorter} " in f" {longer} "
 
 
 def _artist_names(text):

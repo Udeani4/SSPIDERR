@@ -64,8 +64,6 @@ services:
         sync: false
       - key: SSPIDERR_SPOTIFY_REDIRECT_URI   # https://<your-service>.onrender.com/callback
         sync: false
-      - key: LAST_FM_API_KEY
-        sync: false
       - key: NEWS_DATA_API_KEY
         sync: false
       - key: EMAIL_KEY                       # Gmail address that sends contact-form emails

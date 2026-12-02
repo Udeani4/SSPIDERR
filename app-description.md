@@ -30,7 +30,7 @@ It is written for someone new to web development. Technical words are explained 
 
 SSPIDERR is a **music-discovery website**. It does three main things:
 
-- **Shows what's popular right now.** It pulls in the top albums, songs and artists from Apple Music, Billboard, Last.fm, Deezer and Audiomack (for Afrobeats), plus GRAMMY winners and music news.
+- **Shows what's popular right now.** It pulls in the top albums, songs and artists from Apple Music, Billboard, Deezer and Audiomack (for Afrobeats), plus GRAMMY winners and music news.
 - **Connects to your Spotify account.** Any song you find on the site can be added to one of your Spotify playlists with one click, and you can create new playlists.
 - **Turns your own music files into a Spotify playlist.** You upload MP3s (or other audio files) and the app listens to each one using **Shazam** (the song-recognition service). It works out the song and artist, finds the song on Spotify, and adds it to the playlist you chose.
 
@@ -123,7 +123,7 @@ SSPIDERR-APP/
 │   ├── services/        ← The "workers" that do the real work (no web pages here)
 │   │   ├── http.py         ← One shared connection to the internet (timeouts + retries)
 │   │   ├── spotify.py      ← Spotify login tokens, playlists, tracks
-│   │   ├── catalog.py      ← Song/artist/album lookups (Spotify, iTunes, Last.fm, Deezer)
+│   │   ├── catalog.py      ← Song/artist/album lookups (Spotify, iTunes, Deezer, Wikipedia)
 │   │   ├── scrapers.py     ← Reads Billboard and Audiomack chart pages
 │   │   ├── charts.py       ← Builds chart pages, GRAMMY winners, suggestions
 │   │   ├── home_feed.py    ← Builds the home page data
@@ -215,14 +215,14 @@ You can choose the timezone for "midnight" with `SCHEDULER_TIMEZONE=Africa/Lagos
 ### 5.2 Discovering music (charts)
 
 - **See what's new** (`/see-whats-new`): Billboard charts (Hot 100, Billboard 200, Artist 100, 52 country charts, "Greatest of all time" and Pop charts). Pick a chart and, optionally, a past week. Results load without reloading the page.
-- **US Top 40**, **Time Travel** (any week since 1958), **Suggestions** (songs by artists similar to the ones in your playlists, using Last.fm) and **GRAMMY winners** (by year). In the old version these four were **empty pages that only said "Title"**, or (the awards page) **crashed**.
+- **US Top 40**, **Time Travel** (any week since 1958), **Suggestions** (songs by artists similar to the ones in your playlists, using Deezer) and **GRAMMY winners** (by year). In the old version these four were **empty pages that only said "Title"**, or (the awards page) **crashed**.
 - **Afrobeats** (`/afro-beats`): the Audiomack charts, matched to Spotify.
 
 Each chart row shows the cover, the title, the artist (linked to their page), a **play button** for a 30-second preview, and an **Add** button that adds the song to a Spotify playlist.
 
 ### 5.3 Song, album and artist pages
 
-Each page shows a big header with artwork, stats (listeners, plays, popularity), a description from Last.fm, and track lists with play and Add buttons. They work for **iTunes, Deezer and Spotify IDs**, because the home page uses all three. If an item can't be found, you get a friendly "Not found" page instead of a crash.
+Each page shows a big header with artwork, stats (followers, Deezer fans, popularity, song length), a description from Wikipedia, and track lists with play and Add buttons. They work for **iTunes, Deezer and Spotify IDs**, because the home page uses all three. If an item can't be found, you get a friendly "Not found" page instead of a crash.
 
 ### 5.4 Your Spotify account and playlists
 
@@ -280,7 +280,7 @@ Here are the most important changes, grouped by type. Each one compares **your v
 | 13 | **The About page's contact form** sent nowhere (`action="#"`). | It works. |
 | 14 | **The playlist page showed a made-up "5 Awards Won".** | Real numbers: songs, average popularity, total length. |
 | 15 | **Old cleanup deleted news posts but left their comments behind**, so 6 comments point at deleted posts. | Posts with comments are never deleted now. |
-| 16 | **Spotify removed the "related artists" feature** for apps like yours, so the old code failed silently. | "Fans also like" now uses Last.fm's similar-artists data. |
+| 16 | **Spotify removed the "related artists" feature** for apps like yours, so the old code failed silently. | "Fans also like" now uses Deezer's related-artists data (it used Last.fm until Last.fm's API became paid in December 2026). |
 | 17 | **Billboard glues names together** ("FeaturingLana Del Rey"). | Names are split correctly. |
 
 ### 6.2 The upload pipeline (a complete redesign)
@@ -468,3 +468,19 @@ If you change `models.py` (the database design), create and apply a migration:
 ---
 
 *For the detailed technical findings (with item IDs like B3, S1 and P1), see `improvement-guide.md`. For setup instructions, see `README.md`.*
+
+## Update (December 2026): Last.fm replaced
+
+On 1 December 2026 Last.fm started requiring a paid **Pro** subscription for its API, so every Last.fm request from SSPIDERR was refused and parts of the site went empty (most visibly "This week's top 10" on the home page). SSPIDERR now uses free sources that need no keys:
+
+| What | Before | Now |
+|---|---|---|
+| Home page "This week's top 10" | Last.fm global chart | **Billboard Global 200** (falls back to Deezer's chart) |
+| Biographies and descriptions (home, artist, song, album pages, album charts) | Last.fm | **Wikipedia**, with a "Read more on Wikipedia" link |
+| "Fans also like" and Suggestions | Last.fm similar artists | **Deezer** related artists |
+| Listener and play counts | Last.fm | Removed (no free equivalent); pages show Spotify followers/popularity, **Deezer fans** and song length |
+
+Wikipedia pages are only used when they really match: the title must match, the page must describe the right kind of thing (a singer, a song, an album) and, for songs and albums, mention the artist. That stops a same-named film, river or city appearing as a biography.
+
+`LAST_FM_API_KEY` is no longer used and can be deleted from `.env` and from Render's Environment settings.
+

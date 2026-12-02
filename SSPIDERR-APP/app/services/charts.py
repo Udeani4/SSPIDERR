@@ -28,8 +28,11 @@ def _enrich_album(row):
         match = catalog.search_album(row["song"], row["main_artist"])
     except Exception as exc:
         log.info("album search failed: %s", exc)
-    info = catalog.lastfm("album.getinfo", artist=row["main_artist"], album=row["song"])
-    summary = ((info.get("album") or {}).get("wiki") or {}).get("summary")
+    try:
+        summary = catalog.wikipedia_about("album", row["song"], row["main_artist"]).get("summary")
+    except Exception as exc:
+        log.info("Wikipedia lookup failed for %s: %s", row["song"], exc)
+        summary = None
     image = (match or {}).get("image")
     if not image:
         try:
@@ -182,18 +185,17 @@ def grammy_winners(ceremony_year):
 # Suggestions
 # --------------------------------------------------------------------------
 def _top_track_for(artist):
-    data = catalog.lastfm("artist.gettoptracks", artist=artist, limit=1)
-    tracks = (data.get("toptracks") or {}).get("track") or []
-    if not tracks:
+    title = catalog.artist_top_song(artist)
+    if not title:
         return None
-    row = {"song": tracks[0]["name"], "artist": artist, "main_artist": artist}
+    row = {"song": title, "artist": artist, "main_artist": artist}
     enriched = _enrich_song(row)
     enriched["because"] = None
     return enriched
 
 
 def suggestions(seed_artists, limit=12):
-    """Songs by artists similar to `seed_artists` (Last.fm), excluding the seeds."""
+    """Songs by artists similar to `seed_artists` (Deezer), excluding the seeds."""
     seeds = [a for a in seed_artists if a][:5]
     seen = {a.lower() for a in seeds}
     picks = []                      # (artist, because)
@@ -225,5 +227,11 @@ def seed_artists_for_user(spotify_user_id, limit=5):
 
 
 def global_seed_artists(limit=5):
-    data = catalog.lastfm("chart.gettopartists", limit=limit)
-    return [a["name"] for a in (data.get("artists") or {}).get("artist", [])][:limit]
+    """Today's top artists: Billboard Artist 100, else Deezer's chart."""
+    try:
+        artists = scrapers.billboard_top_artists(limit)
+        if artists:
+            return artists[:limit]
+    except Exception as exc:
+        log.info("Billboard Artist 100 failed, using Deezer: %s", exc)
+    return catalog.deezer_chart_artists(limit)

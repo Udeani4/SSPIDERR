@@ -436,3 +436,19 @@ def test_rejected_app_credentials_show_a_page_not_a_crash(client, offline, monke
     res = client.get("/song-page/" + "a" * 22)
     assert res.status_code == 503 and b"Spotify is unavailable" in res.data
     assert "SSPIDERR_SPOTIFY_CLIENT_ID" in caplog.text
+
+
+# --------------------------------------------------------------------- Wikipedia / Deezer on pages
+def test_artist_page_shows_wikipedia_bio_and_deezer_fans(client, offline, catalog_client):
+    res = client.get("/artist-page/Drake")
+    assert res.status_code == 200
+    assert b"Read more on Wikipedia" in res.data and b"is a artist." in res.data
+    assert b"Deezer fans" in res.data and b"1,234" in res.data
+    assert b"Listeners" not in res.data and b"Last.fm" not in res.data
+
+
+def test_song_page_shows_wikipedia_text_and_length(client, offline, catalog_client):
+    res = client.get("/song-page/" + "a" * 22)
+    assert res.status_code == 200
+    assert b"About this song" in res.data and b"Read more on Wikipedia" in res.data
+    assert b"Last.fm" not in res.data

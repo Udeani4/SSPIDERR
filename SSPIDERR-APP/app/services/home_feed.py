@@ -68,12 +68,11 @@ def top_artists(limit=10):
             return artists
     except Exception as exc:
         log.warning("Billboard artist chart failed: %s", exc)
-    data = catalog.lastfm("chart.gettopartists", limit=limit)
-    return [a["name"] for a in (data.get("artists") or {}).get("artist", [])][:limit]
+    return catalog.deezer_chart_artists(limit)
 
 
 def _global_track(item):
-    name, artist = item["name"], item["artist"]
+    name, artist = item["name"], item.get("main_artist") or item["artist"]
     match = None
     try:
         match = catalog.search_track(name, artist)
@@ -87,7 +86,8 @@ def _global_track(item):
         pass
     return {
         "name": name,
-        "artist": artist,
+        "artist": item["artist"],
+        "source": item.get("source"),
         "url": item.get("url"),
         "image": image or (match or {}).get("image"),
         "spotify_song_id": (match or {}).get("id"),
@@ -96,11 +96,22 @@ def _global_track(item):
     }
 
 
+def _global_chart(limit):
+    """[{name, artist, main_artist, source}]: Billboard Global 200, else Deezer's chart."""
+    try:
+        rows, _kind = scrapers.billboard_chart("billboard-global-200", None, limit)
+        if rows:
+            return [{"name": r["song"], "artist": r["artist"], "main_artist": r["main_artist"],
+                     "source": "Billboard Global 200"} for r in rows[:limit]]
+    except Exception as exc:
+        log.warning("Billboard Global 200 failed, using Deezer: %s", exc)
+    return [{"name": s["song_name"], "artist": s["artist_name"], "source": "Deezer"}
+            for s in catalog.deezer_top_songs(limit) if s.get("song_name")]
+
+
 def global_top_tracks(limit=10):
-    """Last.fm global chart, enriched with Spotify ids, images and previews."""
-    data = catalog.lastfm("chart.gettoptracks", limit=limit)
-    items = [{"name": t["name"], "artist": t["artist"]["name"], "url": t.get("url")}
-             for t in (data.get("tracks") or {}).get("track", [])[:limit]]
+    """This week's global top songs, enriched with Spotify ids, images and previews."""
+    items = _global_chart(limit)
     return [t for t in parallel_map(_global_track, items, max_workers=10) if t]
 
 
@@ -174,12 +185,12 @@ def missing_parts(row):
     if not row.best_2025_hits:
         missing.append("best hits (Spotify)")
     if not row.this_weeks_hits:
-        missing.append("top 10 (Last.fm)")
+        missing.append("top 10 (Billboard/Deezer)")
     images = list((row.artist_section_dict or {}).values())
     if not row.artist_art or (images and not any(images)):
         missing.append("artist images (Spotify)")
     if (row.artist_description or {}).get("description", NO_DESCRIPTION) == NO_DESCRIPTION:
-        missing.append("artist description (Last.fm)")
+        missing.append("artist description (Wikipedia)")
     return missing
 
 

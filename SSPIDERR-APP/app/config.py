@@ -98,7 +98,6 @@ class Config:
     # "Best hits" playlist shown on the home page.
     SPOTIFY_BEST_HITS_PLAYLIST_ID = _env("SPOTIFY_BEST_HITS_PLAYLIST_ID", "5iwkYfnHAGMEFLiHFFGnP4")
 
-    LAST_FM_API_KEY = _env("LAST_FM_API_KEY")
     GOOGLE_CLOUD_API_KEY = _env("GOOGLE_CLOUD_API_KEY")
     GOOGLE_SEARCH_ENGINE_ID = _env("CX")
     NEWS_DATA_API_KEY = _env("NEWS_DATA_API_KEY")

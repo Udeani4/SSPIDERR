@@ -58,7 +58,8 @@ def main_artist(full_artist):
 # --------------------------------------------------------------------------
 def chart_type(endpoint):
     words = endpoint.split("-")
-    if any(w in words for w in ("album", "albums", "200")):
+    # "billboard-200" is the album chart; "billboard-global-200" is a songs chart.
+    if any(w in words for w in ("album", "albums")) or endpoint == "billboard-200":
         return "albums"
     if any(w in words for w in ("artist", "artists")):
         return "artists"

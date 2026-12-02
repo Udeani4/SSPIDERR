@@ -9,12 +9,11 @@
             {% if song_data['spotify']['release_date'] %} · {{ song_data['spotify']['release_date'][:4] }}{% endif %}</p>
         {% endif %}
         {{ ui.stats([
-            (song_data['lastfm']['listeners'], "Listeners"),
-            (song_data['lastfm']['playcount'], "Plays"),
             (song_data['spotify']['popularity'], "Popularity"),
+            (song_data['length'], "Length"),
         ]) }}
-        {% if song_data['lastfm']['tags'] %}
-            <div class="ss-tags">{% for tag in song_data['lastfm']['tags'][:5] %}<span>{{ tag }}</span>{% endfor %}</div>
+        {% if song_data['tags'] %}
+            <div class="ss-tags">{% for tag in song_data['tags'][:5] %}<span>{{ tag }}</span>{% endfor %}</div>
         {% endif %}
         <div class="ss-hero-actions">
             {{ ui.preview(song_data['preview_url'], "Play " ~ song_data['song_name'], True) }}
@@ -32,12 +31,17 @@
         </div>
     {% endcall %}
 
-    {% if song_data['lastfm']['summary'] %}
+    {% if song_data['about'] and song_data['about']['summary'] %}
         <section class="ss-section">
             <div class="container">
-                {{ ui.section_heading("About this song", "Last.fm", "center") }}
+                {{ ui.section_heading("About this song", song_data['about']['source'], "center") }}
                 <div class="row justify-content-center">
-                    <div class="col-12 col-lg-9"><div class="description text-center">{{ song_data['lastfm']['summary'] | clean_html }}</div></div>
+                    <div class="col-12 col-lg-9">
+                        <div class="description text-center">{{ song_data['about']['summary'] | clean_html }}</div>
+                        {% if song_data['about']['url'] %}
+                            <p class="text-center ss-meta mt-3"><a href="{{ song_data['about']['url'] }}" target="_blank" rel="noopener">Read more on Wikipedia</a> · text available under CC BY-SA</p>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
         </section>

@@ -156,9 +156,14 @@ def offline(monkeypatch):
                                                                   "image": "http://img/a", "release_date": "2024-01-01"})
     monkeypatch.setattr(catalog, "artist_image", lambda *a, **k: "http://img/artist")
     monkeypatch.setattr(catalog, "itunes_preview", lambda *a, **k: {"preview_url": "http://itunes/p", "itunes_url": "http://itunes"})
-    monkeypatch.setattr(catalog, "artist_description", lambda *a, **k: {"source": "Last.fm", "description": "<b>Bio</b>"})
+    monkeypatch.setattr(catalog, "artist_description", lambda *a, **k: {"source": "Wikipedia", "description": "<b>Bio</b>",
+                                                                           "url": "https://en.wikipedia.org/wiki/Artist"})
     monkeypatch.setattr(catalog, "similar_artists", lambda name, limit=8: [f"{name} Friend {i}" for i in range(3)])
-    monkeypatch.setattr(catalog, "lastfm", lambda method, **p: {})
+    monkeypatch.setattr(catalog, "wikipedia_about", lambda kind, name, artist=None: {
+        "summary": f"{name} is a {kind}.", "url": "https://en.wikipedia.org/wiki/X", "source": "Wikipedia"})
+    monkeypatch.setattr(catalog, "deezer_artist", lambda name: {"id": 1, "name": name, "fans": 1234, "url": None})
+    monkeypatch.setattr(catalog, "artist_top_song", lambda name: f"{name} Hit")
+    monkeypatch.setattr(catalog, "deezer_chart_artists", lambda limit=10: [f"Chart Artist {i}" for i in range(limit)])
     monkeypatch.setattr(scrapers, "billboard_chart", lambda endpoint="hot-100", chart_date=None, limit=10: (
         [{"song": f"Hit {i}", "artist": "Star, Guest", "main_artist": "Star"} for i in range(limit)],
         scrapers.chart_type(endpoint)))

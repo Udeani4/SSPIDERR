@@ -1,4 +1,4 @@
-"""Public music catalogue lookups (Spotify app client, iTunes, Last.fm, Deezer).
+"""Public music catalogue lookups (Spotify app client, iTunes, Deezer, Wikipedia).
 
 Everything here takes plain strings and uses the app-level Spotify client, so
 it is safe to call from worker threads and easy to cache (P6). Results that
@@ -7,18 +7,18 @@ cached.
 """
 import logging
 import re
+from urllib.parse import quote
 
 from flask import current_app
 
 from ..extensions import cache
-from . import http
+from . import http, textmatch
 from .concurrency import parallel_map
 from .spotify import TRACK_PLACEHOLDER, app_client, format_artists
 
 log = logging.getLogger(__name__)
 
 DAY = 60 * 60 * 24
-LASTFM_URL = "https://ws.audioscrobbler.com/2.0/"
 
 
 def _q(value):
@@ -268,36 +268,126 @@ def itunes_search_artist(term):
 
 
 # --------------------------------------------------------------------------
-# Last.fm
+# Wikipedia (biographies and descriptions; replaced Last.fm, which became paid in Dec 2026)
 # --------------------------------------------------------------------------
-def lastfm(method, **params):
-    key = current_app.config.get("LAST_FM_API_KEY")
-    if not key:
+WIKI_API = "https://en.wikipedia.org/w/api.php"
+WIKI_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/{title}"
+# Wikimedia asks API clients to identify themselves with a descriptive User-Agent.
+WIKI_HEADERS = {"User-Agent": "SSPIDERR/1.0 (music discovery web app; Python requests)"}
+NO_DESCRIPTION = "No description available."
+
+_KIND_WORDS = {
+    "artist": re.compile(r"\b(singer|rapper|musician|songwriter|band|group|duo|trio|dj|producer|composer|"
+                         r"vocalist|record|music|hip hop|afrobeats?)\b", re.I),
+    "song": re.compile(r"\b(song|single|track)\b", re.I),
+    "album": re.compile(r"\b(album|ep|mixtape|extended play|record)\b", re.I),
+}
+_QUERY_WORD = {"artist": "musician", "song": "song", "album": "album"}
+
+
+def _wiki_json(url, params=None):
+    data = http.get_json(url, params=params, headers=WIKI_HEADERS, default=None)
+    if data is None:
+        raise RuntimeError("Wikipedia request failed")        # don't cache failures
+    return data
+
+
+def _wiki_page_title(title):
+    """'Last Last (song)' -> 'Last Last'."""
+    return re.sub(r"\s*\([^)]*\)\s*$", "", title or "")
+
+
+@cache.memoize(timeout=DAY * 7)
+def wikipedia_about(kind, name, artist=None):
+    """{'summary', 'url', 'source'} from Wikipedia for an artist, song or album, or {} if none.
+
+    A page is only used when its title matches `name`, its short description says
+    it is the right kind of thing (a singer, a song, an album...) and, for songs and
+    albums, it mentions the artist. Otherwise a same-named film or city could appear.
+    """
+    if not name:
         return {}
-    return http.get_json(LASTFM_URL, params={"method": method, "api_key": key, "format": "json", **params},
-                         default={}) or {}
+    query = " ".join(part for part in (name, artist, _QUERY_WORD[kind]) if part)
+    found = _wiki_json(WIKI_API, {"action": "query", "list": "search", "srsearch": query,
+                                  "srlimit": 4, "format": "json"})
+    for result in (found.get("query") or {}).get("search", []):
+        title = result.get("title") or ""
+        if not textmatch.same(_wiki_page_title(title), name):
+            continue
+        page = _wiki_json(WIKI_SUMMARY.format(title=quote(title.replace(" ", "_"), safe="")))
+        if page.get("type") != "standard" or not page.get("extract"):
+            continue                                            # disambiguation or empty page
+        described = f"{page.get('description') or ''} {page.get('extract')[:300]}"
+        if not _KIND_WORDS[kind].search(described):
+            continue
+        if artist and kind != "artist" and not textmatch.mentions(page["extract"], artist) \
+                and not textmatch.mentions(page.get("description") or "", artist):
+            continue
+        return {
+            "summary": page["extract"],
+            "url": ((page.get("content_urls") or {}).get("desktop") or {}).get("page"),
+            "source": "Wikipedia",
+        }
+    return {}
 
 
 @cache.memoize(timeout=DAY)
 def artist_description(name):
-    """{'source', 'description'} from Last.fm (iTunes no longer returns bios)."""
-    data = lastfm("artist.getinfo", artist=name)
-    summary = ((data.get("artist") or {}).get("bio") or {}).get("summary")
-    if summary:
-        return {"source": "Last.fm", "description": summary}
-    return {"source": None, "description": "No description available."}
+    """{'source', 'description', 'url'} for the home page's featured artist."""
+    about = wikipedia_about("artist", name)
+    if about:
+        return {"source": about["source"], "description": about["summary"], "url": about["url"]}
+    return {"source": None, "description": NO_DESCRIPTION, "url": None}
+
+
+# --------------------------------------------------------------------------
+# Deezer (artists, related artists, charts - free, no key)
+# --------------------------------------------------------------------------
+DEEZER_API = "https://api.deezer.com"
+
+
+def _deezer(path, **params):
+    data = http.get_json(f"{DEEZER_API}{path}", params=params or None, default=None)
+    if data is None or (isinstance(data, dict) and data.get("error")):
+        raise RuntimeError(f"Deezer request failed: {path}")    # don't cache failures
+    return data
+
+
+@cache.memoize(timeout=DAY)
+def deezer_artist(name):
+    """{'id', 'name', 'fans', 'url'} for the Deezer artist with this name, or {}."""
+    for a in _deezer("/search/artist", q=name, limit=5).get("data", []):
+        if textmatch.same(a.get("name"), name):
+            return {"id": a["id"], "name": a["name"], "fans": a.get("nb_fan"), "url": a.get("link")}
+    return {}
 
 
 @cache.memoize(timeout=DAY)
 def similar_artists(name, limit=8):
-    """Replacement for Spotify's removed related-artists endpoint (A7)."""
-    data = lastfm("artist.getsimilar", artist=name, limit=limit)
-    return [a["name"] for a in (data.get("similarartists") or {}).get("artist", []) if a.get("name")]
+    """Artists similar to `name` (Deezer; Spotify's related-artists endpoint was removed, A7)."""
+    artist = deezer_artist(name)
+    if not artist:
+        return []
+    related = _deezer(f"/artist/{artist['id']}/related", limit=limit).get("data", [])
+    return [a["name"] for a in related if a.get("name")][:limit]
 
 
-# --------------------------------------------------------------------------
-# Deezer (fallback when Apple's RSS feed is down)
-# --------------------------------------------------------------------------
+@cache.memoize(timeout=DAY)
+def artist_top_song(name):
+    """Title of the artist's most popular song on Deezer, or None."""
+    artist = deezer_artist(name)
+    if not artist:
+        return None
+    top = _deezer(f"/artist/{artist['id']}/top", limit=1).get("data", [])
+    return top[0].get("title") if top else None
+
+
+def deezer_chart_artists(limit=10):
+    """Top artists on Deezer's chart (localised to the server's country)."""
+    return [a["name"] for a in _deezer("/chart/0/artists", limit=limit).get("data", []) if a.get("name")][:limit]
+
+
+# Deezer charts: fallback when Apple's RSS feed is down
 def deezer_top_albums(limit=10):
     data = http.get_json(f"https://api.deezer.com/chart/0/albums?limit={limit}", default={}) or {}
     return [{

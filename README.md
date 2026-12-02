@@ -1,6 +1,6 @@
 # SSPIDERR
 
-A Flask music-discovery app. Browse what's hot (Billboard, Apple Music, Last.fm, Audiomack, GRAMMY winners), add any song to your Spotify playlists in one click, or upload your own music files and let SSPIDERR recognise them (Shazam) and build a Spotify playlist from them.
+A Flask music-discovery app. Browse what's hot (Billboard, Apple Music, Deezer, Audiomack, GRAMMY winners), add any song to your Spotify playlists in one click, or upload your own music files and let SSPIDERR recognise them (Shazam) and build a Spotify playlist from them.
 
 The app lives in [`SSPIDERR-APP/`](SSPIDERR-APP/) and is built on the Colorlib "One Music" template.
 
@@ -69,7 +69,7 @@ SSPIDERR-APP/
     models.py        database models (schema changes go through migrations/)
     tasks.py         background jobs + should_run_24h_task()
     blueprints/      routes: main, auth, music, library, news, uploads
-    services/        Spotify, catalogue (iTunes/Last.fm/Deezer), scrapers, charts,
+    services/        Spotify, catalogue (iTunes/Deezer/Wikipedia), scrapers, charts,
                      news, home feed, uploads/recognition, shared HTTP session
   templates/         base.html + macros.html + one template per page
   static/            theme CSS/JS, sspiderr.css, app.js, images
@@ -80,4 +80,4 @@ SSPIDERR-APP/
 
 ## External services
 
-Spotify Web API, Shazam (via shazamio), Apple Music RSS and iTunes Search, Last.fm, Deezer, Billboard (scraped), Audiomack (scraped), grammy.com (scraped), NewsData.io and Google Custom Search (optional).
+Spotify Web API, Shazam (via shazamio), Apple Music RSS and iTunes Search, Deezer, Wikipedia, Billboard (scraped), Audiomack (scraped), grammy.com (scraped), NewsData.io and Google Custom Search (optional).
